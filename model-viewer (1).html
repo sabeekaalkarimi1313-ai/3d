@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141517">
+<title>3D Model Viewer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: quiet, product-grade; the model is the only star.
+IDEA: a turntable on a photo stage, lit, with a slim instrument strip.
+PICTURE: the model itself, edge to edge, filling the whole screen.
+COLOUR and TYPE: aluminium #e9eaec / night #141517, orange #ff4f00 accent; Geist.
+LAYOUT: full-viewport stage; top bar (name + open), bottom bar (hint + reset), safe-area aware.
+*/
+:root{color-scheme:light dark;
+  --bg:light-dark(#e9eaec,#141517);
+  --stage:light-dark(radial-gradient(120% 80% at 50% 35%,#ffffff 0%,#e9eaec 60%,#d9dadd 100%),radial-gradient(120% 80% at 50% 35%,#2a2c30 0%,#17181b 60%,#0e0f11 100%));
+  --ink:light-dark(#111214,#f2f3f5);
+  --muted:light-dark(#5b5f66,#a3a7ae);
+  --glass:light-dark(rgba(255,255,255,.72),rgba(28,29,32,.72));
+  --line:light-dark(rgba(0,0,0,.08),rgba(255,255,255,.1));
+  --accent:#ff4f00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+
+/* Stage: fills the dynamic viewport (handles mobile URL bars) */
+.stage{position:fixed;inset:0;height:100vh;height:100dvh;background:var(--stage)}
+model-viewer{width:100%;height:100%;display:block;background:transparent;--poster-color:transparent;
+  --progress-bar-color:transparent;outline:none}
+
+/* Loading bar */
+.progress{position:absolute;left:0;right:0;top:0;height:3px;z-index:5;pointer-events:none;opacity:0;transition:opacity .3s}
+.progress.on{opacity:1}
+.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s linear}
+
+/* Bars */
+.bar{position:absolute;left:0;right:0;z-index:4;display:flex;align-items:center;gap:10px;pointer-events:none;
+  padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+.bar>*{pointer-events:auto}
+.top{top:0;padding-top:max(12px,env(safe-area-inset-top))}
+.bottom{bottom:0;padding-bottom:max(14px,env(safe-area-inset-bottom));justify-content:space-between}
+.chip{background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:999px}
+.name{flex:1;padding:10px 16px;font-weight:500;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.name small{color:var(--muted);font-weight:400;margin-left:6px}
+.btn{appearance:none;font:inherit;font-size:15px;font-weight:500;color:var(--ink);min-height:44px;min-width:44px;padding:0 16px;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.btn svg{width:18px;height:18px;flex:none}
+.hint{padding:10px 14px;font-size:13px;color:var(--muted);transition:opacity .6s}
+.hint.gone{opacity:0}
+
+/* Empty / error state */
+.empty{position:absolute;inset:0;z-index:3;display:grid;place-items:center;padding:24px;text-align:center}
+.empty[hidden]{display:none}
+.card{max-width:340px;display:grid;justify-items:center;gap:14px}
+.card svg{width:88px;height:88px;color:var(--muted)}
+.card h1{margin:0;font-size:24px;line-height:1.15;font-weight:600;text-wrap:balance}
+.card p{margin:0;color:var(--muted);font-size:15px}
+.drop .stage{outline:3px dashed var(--accent);outline-offset:-10px}
+
+/* AR button (model-viewer slot) */
+.ar{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 58px)}
+
+@media (min-width:700px){.name{flex:0 1 auto;max-width:50%}.top{justify-content:space-between}}
+@media (prefers-reduced-motion:reduce){.progress i,.hint{transition:none}}
+</style>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js"></script>
+</head>
+<body>
+<main class="stage" id="stage">
+  <div class="progress" id="progress"><i id="progressFill"></i></div>
+
+  <!--
+    Put your model next to this file and set src to its name.
+    touch-action="none": one-finger drag rotates in every direction, pinch zooms.
+  -->
+  <model-viewer id="mv"
+    src="model.glb"
+    alt="3D model"
+    camera-controls
+    touch-action="none"
+    interaction-prompt="none"
+    auto-rotate
+    auto-rotate-delay="0"
+    rotation-per-second="20deg"
+    environment-image="neutral"
+    exposure="1"
+    shadow-intensity="1"
+    shadow-softness="0.8"
+    min-camera-orbit="auto auto 5%"
+    max-camera-orbit="auto auto 400%"
+    interpolation-decay="120"
+    ar
+    ar-modes="webxr scene-viewer quick-look">
+    <button slot="ar-button" class="btn chip ar" aria-label="View in your room">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg>
+      View in AR
+    </button>
+  </model-viewer>
+
+  <div class="empty" id="empty" hidden>
+    <div class="card">
+      <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M32 6 9 19v26l23 13 23-13V19L32 6Z"/><path d="M9 19l23 13 23-13M32 32v26" opacity=".6"/></svg>
+      <h1 id="emptyTitle">Open a 3D model</h1>
+      <p id="emptyText">Choose a .glb file from your phone or computer. It stays on your device.</p>
+      <button class="btn chip primary" type="button" id="pickBig">Choose .glb file</button>
+    </div>
+  </div>
+
+  <header class="bar top">
+    <div class="name chip" id="name">model.glb</div>
+    <button class="btn chip" type="button" id="pick" aria-label="Open a .glb file">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4M12 4v11M7.5 8.5 12 4l4.5 4.5"/></svg>
+      <span>Open</span>
+    </button>
+  </header>
+
+  <footer class="bar bottom">
+    <div class="hint chip" id="hint">Drag to rotate · Pinch to zoom</div>
+    <button class="btn chip" type="button" id="reset" aria-label="Reset view">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4"/></svg>
+      <span>Reset</span>
+    </button>
+  </footer>
+
+  <input type="file" id="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" hidden>
+</main>
+
+<script>
+{
+  const mv = document.getElementById('mv');
+  const $ = id => document.getElementById(id);
+  const empty = $('empty'), name = $('name'), hint = $('hint');
+  const progress = $('progress'), fill = $('progressFill');
+  let objectUrl = null, home = null, hintTimer = null;
+
+  const showEmpty = (title, text) => {
+    $('emptyTitle').textContent = title;
+    $('emptyText').textContent = text;
+    empty.hidden = false;
+  };
+
+  // Loading progress
+  mv.addEventListener('progress', e => {
+    const p = e.detail.totalProgress;
+    progress.classList.toggle('on', p < 1);
+    fill.style.width = (p * 100) + '%';
+  });
+
+  // Model ready: remember the starting camera for "Reset"
+  mv.addEventListener('load', () => {
+    empty.hidden = true;
+    home = { orbit: mv.getCameraOrbit().toString(), target: mv.getCameraTarget().toString() };
+    clearTimeout(hintTimer);
+    hint.classList.remove('gone');
+    hintTimer = setTimeout(() => hint.classList.add('gone'), 4000);
+  });
+
+  // Missing or broken file
+  mv.addEventListener('error', () => {
+    progress.classList.remove('on');
+    const usingDefault = !objectUrl;
+    showEmpty(usingDefault ? 'Open a 3D model' : 'That file didn’t load',
+      usingDefault ? 'Choose a .glb file from your phone or computer. It stays on your device.'
+                   : 'Make sure it’s a valid .glb (a .gltf that references other files won’t work on its own).');
+    if (usingDefault) name.textContent = 'No model loaded';
+  });
+
+  // Stop spinning once the user grabs it
+  mv.addEventListener('camera-change', e => {
+    if (e.detail.source === 'user-interaction') {
+      mv.autoRotate = false;
+      hint.classList.add('gone');
+    }
+  });
+
+  // Reset view
+  $('reset').addEventListener('click', () => {
+    if (!home) return;
+    mv.cameraOrbit = home.orbit;
+    mv.cameraTarget = home.target;
+    mv.fieldOfView = 'auto';
+    mv.resetTurntableRotation?.();
+  });
+
+  // Open a local file
+  const loadFile = file => {
+    if (!file) return;
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    objectUrl = URL.createObjectURL(file);
+    name.textContent = file.name;
+    mv.autoRotate = true;
+    mv.src = objectUrl;
+  };
+  const pick = () => $('file').click();
+  $('pick').addEventListener('click', pick);
+  $('pickBig').addEventListener('click', pick);
+  $('file').addEventListener('change', e => { loadFile(e.target.files[0]); e.target.value = ''; });
+
+  // Drag-and-drop (desktop)
+  ['dragenter', 'dragover'].forEach(t => window.addEventListener(t, e => { e.preventDefault(); document.body.classList.add('drop'); }));
+  ['dragleave', 'drop'].forEach(t => window.addEventListener(t, e => { e.preventDefault(); document.body.classList.remove('drop'); }));
+  window.addEventListener('drop', e => loadFile(e.dataTransfer.files[0]));
+}
+</script>
+</body>
+</html>
